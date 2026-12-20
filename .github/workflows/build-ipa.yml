@@ -1,0 +1,61 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "README.md"
+      - "*.md"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build archive
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project NovaBank.xcodeproj \
+            -scheme NovaBank \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/NovaBank.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            archive
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/NovaBank.xcarchive/Products/Applications/NovaBank.app"
+          test -d "$APP_PATH"
+          rm -rf "$RUNNER_TEMP/Payload" "$RUNNER_TEMP/NovaBank.ipa"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
+          (cd "$RUNNER_TEMP" && zip -qry NovaBank.ipa Payload)
+          mkdir -p build
+          cp "$RUNNER_TEMP/NovaBank.ipa" build/NovaBank-unsigned.ipa
+          ls -lh build/NovaBank-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaBank-unsigned-ipa
+          path: build/NovaBank-unsigned.ipa
+          if-no-files-found: error

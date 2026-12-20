@@ -1,0 +1,11 @@
+# Xcode / XcodeGen
+NovaBank.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+*.xcarchive/
+*.ipa
+
+# macOS
+.DS_Store
